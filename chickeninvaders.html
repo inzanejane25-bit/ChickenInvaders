@@ -1,0 +1,873 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Chicken Invaders: Cybernetic Cluckdown</title>
+<style>
+  :root{--accent:#7fe3ff}
+  body{
+    margin:0;
+    background:#020114;
+    color:var(--accent);
+    font-family:Inter,Arial,Helvetica, sans-serif;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    height:100vh;
+    overflow: hidden;
+  }
+  #wrap{
+    width:960px;
+    max-width:98vw;
+    position:relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  canvas{
+    display:block;
+    width:100%;
+    height:auto;
+    border-radius:10px;
+    box-shadow:0 18px 36px rgba(0,0,0,.7);
+    background:#000;
+  }
+  #hud{display:flex;justify-content:space-between;padding:10px 0;gap:12px;color:#cfeeff; width: 100%;}
+  .hudItem{background:rgba(255,255,255,0.03);padding:6px 10px;border-radius:8px}
+  #overlay,#victory,#gameover,#menu{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:560px;max-width:92vw;padding:18px;border-radius:12px;background:rgba(0,0,0,0.88);z-index:60;color:#fff;display:none;text-align:center}
+  #victory .cardRow{display:flex;justify-content:center;gap:12px;margin-top:12px}
+  .defCard{width:110px;height:110px;border-radius:8px;background:rgba(255,255,255,0.04);position:relative;overflow:hidden}
+  .star{position:absolute;right:6px;top:6px;color:gold;font-size:20px;animation: floaty 1.6s infinite alternate}
+  @keyframes floaty{ from{transform:translateY(0)} to{transform:translateY(-8px)} }
+  button{cursor:pointer;padding:8px 12px;border-radius:8px;border:0;background:#3a86ff;color:white;font-weight:600}
+  #skill-inventory{
+    display:flex;
+    gap:8px;
+    padding:8px 0;
+    width:100%;
+    justify-content: center;
+  }
+  .skill-item{
+    position:relative;
+    width:50px;
+    height:50px;
+    background: rgba(0,0,0,0.5);
+    border-radius: 8px;
+  }
+  .skill-item img{
+    width:38px;
+    height:38px;
+    position:absolute;
+    top:6px;
+    left:6px;
+  }
+  .skill-count{
+    position:absolute;
+    bottom:0;
+    right:0;
+    font-size:12px;
+    background:rgba(0,0,0,0.7);
+    color:white;
+    padding:2px 4px;
+    border-radius:4px;
+  }
+  #menu{
+    background-size: cover;
+    background-position: center;
+    padding: 0;
+    border-radius: 12px;
+    width: 960px;
+    height: 640px;
+    max-width: 98vw;
+    z-index: 100;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  #menu-content{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 12px;
+    width: 100%;
+  }
+  #gameover{
+    background-size: cover;
+    background-position: center;
+    padding: 0;
+    border-radius: 12px;
+    width: 960px;
+    height: 640px;
+    max-width: 98vw;
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+  }
+  #gameover-content{
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    background: rgba(0, 0, 0, 0.5);
+    border-radius: 12px;
+    width: 100%;
+  }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <div id="hud">
+    <div style="display:flex;gap:12px;align-items:center">
+      <div style="font-weight:700">Chicken Invaders: Cybernetic Cluckdown</div>
+      <div class="hudItem" style="font-size:13px">WASD / Arrow = move • Space = shoot • Right-click = tilt • Q/E/R = use skills</div>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center">
+      <div id="score" class="hudItem">Score: 0</div>
+      <div id="hp" class="hudItem">HP: 3</div>
+    </div>
+  </div>
+
+  <canvas id="game" width="960" height="640"></canvas>
+
+  <div id="skill-inventory">
+    <div id="skill-overclock" class="skill-item"><img src="https://i.ibb.co/svW8SNLC/Skill-1-Overclock.png"><span class="skill-count">0</span></div>
+    <div id="skill-shield" class="skill-item"><img src="https://i.ibb.co/ZsZHmyr/Skill-2-Firewall-Shield.png"><span class="skill-count">0</span></div>
+    <div id="skill-lag" class="skill-item"><img src="https://i.ibb.co/k2BxRSP9/Skill-3-Ultimate-System-Lag-Bomb.png"><span class="skill-count">0</span></div>
+  </div>
+
+  <div id="menu">
+    <div id="menu-content">
+      <div style="font-size:36px;font-weight:700;margin-bottom:20px;text-shadow: 2px 2px 4px black;">Chicken Invaders: Cybernetic Cluckdown</div>
+      <button id="btnStart" style="font-size:24px;padding:12px 24px;">Start Game</button>
+    </div>
+  </div>
+
+  <div id="overlay">
+    <div id="overlayTitle" style="font-size:20px;font-weight:700"></div>
+    <img id="overlaySprite" src="" style="max-width:240px;margin:10px auto;display:block" />
+    <div id="overlayMsg" style="color:#bfe6ff;margin-top:6px"></div>
+  </div>
+
+  <div id="victory">
+    <div style="font-size:22px;font-weight:700">🏆 Victory — You defeated the Cybernetic Cluckdown</div>
+    <img id="victoryShip" src="" style="max-width:220px;margin:8px auto;display:block; transform: rotate(-45deg);" />
+    <div class="cardRow" id="defCards"></div>
+    <div style="margin-top:10px"><button id="btnRestartVictory">Play Again</button></div>
+  </div>
+
+  <div id="gameover">
+    <div id="gameover-content">
+      <div style="font-size:22px;font-weight:700">💀 You were de-rezzed — Game Over</div>
+      <div style="margin-top:10px;color:#bfe6ff" id="finalScore"></div>
+      <div style="margin-top:12px"><button id="btnRestart">Restart</button></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ------------------------
+    Assets (user-provided URLs)
+    ------------------------ */
+const ASSETS = {
+  // ship tilt sprites
+  ship_front: 'https://i.ibb.co/ZCjWG6R/Front.png',
+  ship_back:  'https://i.ibb.co/RGJYNb3N/back-view.png',
+  ship_left:  'https://i.ibb.co/dwdkSZMC/left-view.png',
+  ship_right: 'https://i.ibb.co/DD64cDp9/right-view.png',
+  ship_leftup:'https://i.ibb.co/ZpVkn05q/left-up-angle.png',
+  ship_rightup:'https://i.ibb.co/sdLb6j37/right-up-angle.png',
+
+  // enemies
+  chrome: 'https://i.ibb.co/vxhD3G2b/Chrome-Rooster-Armored-Unit.png',
+  codepecker: 'https://i.ibb.co/zhM3BqB7/Code-Pecker-Specialist-Unit.png',
+  motherboard: 'https://i.ibb.co/Jwv6vb0N/The-Motherboard-Hen-Boss.png',
+
+  // eggs
+  datapacket: 'https://i.ibb.co/GfdscSSj/Data-Packet-Standard-Egg.png',
+  firewallorb:'https://i.ibb.co/RpHXTJ71/Firewall-Orb-Heavy-Projectile.png',
+  logicbomb:  'https://i.ibb.co/KjXWcgqt/Logic-Bomb-Homing-Missile.png',
+
+  // skills
+  skill1: 'https://i.ibb.co/svW8SNLC/Skill-1-Overclock.png',
+  skill2: 'https://i.ibb.co/ZsZHmyr/Skill-2-Firewall-Shield.png',
+  skill3: 'https://i.ibb.co/k2BxRSP9/Skill-3-Ultimate-System-Lag-Bomb.png',
+
+  // bullets
+  bullet_gold: 'https://i.ibb.co/99jHmv8z/Bullet-gold.png',
+  bullet_silver: 'https://i.ibb.co/MxG2jW2x/Silver-bullet.png',
+  bullet_thunder: 'https://i.ibb.co/DPNqGKKR/Thunder-bullet.png',
+
+  // backgrounds
+  bg1: 'https://i.ibb.co/jZ1p7VcY/bg3.png',
+  bg2: 'https://i.ibb.co/LhpFXqxM/bglvl2.png',
+  bg3: 'https://i.ibb.co/FkNM1T1T/Ancient-8-Chicken-invaders.png',
+  bg_menu: 'https://i.ibb.co/bjcfSyfX/Ancient-8-Chicken-invaders-1.png',
+  bg_gameover: 'https://i.ibb.co/dscNkWB9/Ancient-8-Chicken-invaders-2.png',
+
+  // heart
+  heart: 'https://i.ibb.co/0jX5S7Pq/pixel-heart-2779422-1280.png'
+};
+
+/* ---------- preload images gracefully ---------- */
+const IMGS = {};
+let toLoad = Object.keys(ASSETS).length;
+let loaded = 0;
+for(const k in ASSETS){
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = ()=>{ IMGS[k] = img; loaded++; };
+  img.onerror = ()=>{ IMGS[k] = null; loaded++; console.warn('Failed to load', ASSETS[k]); };
+  img.src = ASSETS[k];
+}
+
+/* ---------- audio helper ---------- */
+let audioCtx = null;
+function ensureAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+function tone(freq,dur=0.08,type='square',vol=0.08){
+  try{
+    ensureAudio();
+    const o = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = vol;
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.stop(audioCtx.currentTime + dur + 0.02);
+  }catch(e){}
+}
+function sfxShoot(){ tone(880,0.05,'square',0.06); }
+function sfxEnemyDie(){ tone(220,0.18,'sawtooth',0.12); }
+function sfxPickup(){ tone(1200,0.12,'triangle',0.08); }
+function sfxFanfare(){ try{ ensureAudio(); const t=audioCtx.currentTime; [660,880,1320].forEach((f,i)=>{ const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sawtooth'; o.frequency.value=f; g.gain.value=0.08; o.connect(g); g.connect(audioCtx.destination); o.start(t + i*0.12); o.stop(t + i*0.12 + 0.12); }); }catch(e){} }
+function sfxVictory(){ try{ ensureAudio(); const t=audioCtx.currentTime; [880,1320,1760,1320,880].forEach((f,i)=>{ const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='triangle'; o.frequency.value=f; g.gain.value=0.08; o.connect(g); g.connect(audioCtx.destination); o.start(t + i*0.14); o.stop(t + i*0.14 + 0.12); }); }catch(e){} }
+
+/* ---------- canvas & state ---------- */
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlayTitle');
+const overlaySprite = document.getElementById('overlaySprite');
+const overlayMsg = document.getElementById('overlayMsg');
+const victoryEl = document.getElementById('victory');
+const defCards = document.getElementById('defCards');
+const victoryShip = document.getElementById('victoryShip');
+const gameOverEl = document.getElementById('gameover');
+const finalScore = document.getElementById('finalScore');
+const btnRestart = document.getElementById('btnRestart');
+const btnRestartVictory = document.getElementById('btnRestartVictory');
+const scoreEl = document.getElementById('score');
+const hpEl = document.getElementById('hp');
+const menuEl = document.getElementById('menu');
+const btnStart = document.getElementById('btnStart');
+
+const skillOverclock = document.getElementById('skill-overclock');
+const skillShield = document.getElementById('skill-shield');
+const skillLag = document.getElementById('skill-lag');
+
+let keys = {};
+window.addEventListener('keydown', e => {
+  keys[e.code] = true;
+  if(e.code === 'KeyQ' && player.inventory.overclock > 0){
+    player.inventory.overclock--;
+    player.active.overclock = true;
+    player.timers.overclock = 6;
+    player.fireDelay = 0.08; // overclocking fire rate
+  }
+  if(e.code === 'KeyE' && player.inventory.shield > 0){
+    player.inventory.shield--;
+    player.active.shield = true;
+    player.timers.shield = 4;
+  }
+  if(e.code === 'KeyR' && player.inventory.lag > 0){
+    lightningStrike();
+  }
+});
+window.addEventListener('keyup', e => keys[e.code] = false);
+
+let pointer = {x:0,y:0,right:false,left:false};
+canvas.addEventListener('mousemove', e => { const r=canvas.getBoundingClientRect(); pointer.x=e.clientX-r.left; pointer.y=e.clientY-r.top; });
+canvas.addEventListener('mousedown', e => { if(e.button===2) pointer.right=true; if(e.button===0) pointer.left=true; });
+canvas.addEventListener('mouseup', e => { if(e.button===2) pointer.right=false; if(e.button===0) pointer.left=false; });
+canvas.addEventListener('contextmenu', e=>e.preventDefault());
+
+/* ---------- game constants ---------- */
+const SHIP_BASE = 64;
+const SHIP_SCALE = 2;
+const SHIP_W = Math.round(SHIP_BASE * SHIP_SCALE);
+const SHIP_H = SHIP_W;
+const BULLET_W = Math.round(20 * 1.5);
+const BULLET_H = Math.round(40 * 1.5);
+const MAX_EGGS = 10;
+const FPS = 60;
+const frameDuration = 1000 / FPS;
+
+/* ---------- game state ---------- */
+let game = {
+  running: false,
+  level: 1,
+  score: 0,
+  enemies: [],
+  bullets: [],
+  eggs: [],
+  pickups: [],
+  particles: [],
+  formation: {rows:3, cols:6, x: 96, y: 56, spacingX:84, spacingY:74, drift:[]},
+  timers: {eggTick:0}
+};
+
+let player = {
+  x: canvas.width/2 - SHIP_W/2,
+  y: canvas.height - SHIP_H - 20,
+  w: SHIP_W, h: SHIP_H,
+  hp: 3,
+  bulletLevel: 0,
+  fireDelay: 0.16,
+  fireTimer: 0,
+  inventory: {overclock:0, shield:0, lag:0},
+  active: {overclock:false, shield:false, lag:false},
+  timers: {overclock:0, shield:0, lag:0}
+};
+
+/* ---------- helper utils ---------- */
+function clamp(v,a,b){ return Math.max(a,Math.min(b,v)); }
+function aabb(a,b){ return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y; }
+
+/* ---------- enemy types mapping ---------- */
+const ENEMY_MAP = {
+  1: { key: 'chrome', score:200, egg:'firewallorb' },
+  2: { key: 'codepecker', score:150, egg:'logicbomb' },
+  3: { key: 'motherboard', score:1500, egg:'firewallorb' }
+};
+
+/* ---------- spawn formation (rows drift per-row) ---------- */
+function configureFormation(level){
+  if(level === 3){
+    game.formation.rows = 1;
+    game.formation.cols = 1;
+    game.formation.x = (canvas.width / 2) - 120;
+    game.formation.y = 80;
+    game.formation.spacingX = 0;
+    game.formation.spacingY = 0;
+  } else {
+    game.formation.rows = (level===1?3:4);
+    game.formation.cols = (level===1?6:7);
+    game.formation.x = (canvas.width - (game.formation.cols * game.formation.spacingX)) / 2 + 20;
+    game.formation.y = 56;
+    game.formation.spacingX = 84;
+    game.formation.spacingY = 74;
+  }
+  game.formation.drift = [];
+  for(let r=0;r<game.formation.rows;r++){
+    game.formation.drift.push({dir: Math.random()<0.5?1:-1, speed: 0.3 + r*0.12, shift: 0});
+  }
+}
+
+/* spawn enemies according to level */
+function spawnEnemiesForLevel(level){
+  game.enemies = [];
+  configureFormation(level);
+  const rows = game.formation.rows;
+  const cols = game.formation.cols;
+  const baseX = game.formation.x;
+  for(let r=0;r<rows;r++){
+    for(let c=0;c<cols;c++){
+      const x = baseX + c*game.formation.spacingX;
+      const y = game.formation.y + r*game.formation.spacingY;
+      const typeKey = (level === 3 ? 'motherboard' : (level === 2 ? 'codepecker' : 'chrome'));
+      const hp = (typeKey === 'motherboard') ? 100 : 1; // Boss HP
+      const w = (typeKey === 'motherboard') ? 240 : 64; // Boss size
+      const h = (typeKey === 'motherboard') ? 240 : 64; // Boss size
+      game.enemies.push({ x, y, w, h, row: r, type: typeKey, hp, score: (typeKey==='motherboard'?1500:(typeKey==='chrome'?200:150)), eggType: (typeKey==='chrome'?'firewallorb': typeKey==='codepecker'?'logicbomb':'firewallorb') });
+    }
+  }
+}
+
+/* ---------- spawn pickups ---------- */
+function tryDropPickup(x,y){
+  const r = Math.random();
+  if(r < 0.10){ game.pickups.push({type:'heart', imgKey:'heart', x:x-18, y:y-18, w:56, h:56, dy:60}); return; }
+  if(r < 0.38){
+    const pick = Math.random();
+    if(pick < 0.33) game.pickups.push({type:'bullet_gold', imgKey:'bullet_gold', x:x-22, y:y-22, w:56, h:56, dy:60});
+    else if(pick < 0.66) game.pickups.push({type:'bullet_silver', imgKey:'bullet_silver', x:x-22, y:y-22, w:56, h:56, dy:60});
+    else game.pickups.push({type:'bullet_thunder', imgKey:'bullet_thunder', x:x-22, y:y-22, w:56, h:56, dy:60});
+    return;
+  }
+  if(r < 0.66){
+    const skills = ['skill1','skill2','skill3'];
+    const pick = skills[Math.floor(Math.random()*skills.length)];
+    const type = pick === 'skill1' ? 'overclock' : pick==='skill2' ? 'shield' : 'lag';
+    game.pickups.push({type:type, imgKey: pick, x:x-30, y:y-30, w:72, h:72, dy:70});
+  }
+}
+
+/* ---------- spawn egg from an enemy ---------- */
+function spawnEgg(e){
+  if(game.eggs.length >= MAX_EGGS) return;
+  const type = e.eggType || 'firewallorb';
+  let src = 'datapacket';
+  if(type === 'firewallorb') src = 'firewallorb';
+  if(type === 'logicbomb') src = 'logicbomb';
+  const w = (src==='firewallorb'?48*1.2:40*1.2);
+  const h = (src==='firewallorb'?48*1.2:40*1.2);
+
+  let vx = 0, vy = 80 + game.level*18;
+
+  // Boss egg spawn logic (level 3)
+  if(game.level === 3) {
+    const angle = Math.random() * Math.PI * 2;
+    vx = Math.cos(angle) * (150 + Math.random() * 50);
+    vy = Math.sin(angle) * (150 + Math.random() * 50);
+  }
+
+  game.eggs.push({ x: e.x + e.w/2 - w/2, y: e.y + e.h - 6, w, h, vx, vy, src });
+}
+
+/* ---------- particles ---------- */
+function spawnParticles(x,y,color='#ffcc66',count=12){
+  for(let i=0;i<count;i++){
+    game.particles.push({x,y,vx:(Math.random()-0.5)*6, vy:(Math.random()-0.5)*6, life:0.5 + Math.random()*0.6, color});
+  }
+}
+
+/* ---------- player shoot (tilt + A/D + mouse left affects angle) ---------- */
+let mouseLeftDown = false;
+window.addEventListener('mousedown', e => { if(e.button===0) mouseLeftDown = true; });
+window.addEventListener('mouseup', e => { if(e.button===0) mouseLeftDown = false; });
+
+function getTiltState(){
+  const left = keys['KeyA'] || keys['ArrowLeft'];
+  const right = keys['KeyD'] || keys['ArrowRight'];
+  if(left && !right && !mouseLeftDown) return {dir:-1,up:false};
+  if(right && !left && !mouseLeftDown) return {dir:1,up:false};
+  if(left && mouseLeftDown) return {dir:-1,up:true};
+  if(right && mouseLeftDown) return {dir:1,up:true};
+  return {dir:0,up:false};
+}
+
+/* fire bullet with current weapon level */
+function fireBullet(){
+  if(game.running === false) return;
+  if(player.fireTimer > 0) return;
+  player.fireTimer = player.fireDelay;
+  const tilt = getTiltState();
+  const bulletSpeed = player.active.overclock ? 800 : 520;
+
+  if(player.bulletLevel === 0){ // Default cyan bullet (single shot)
+    game.bullets.push({ x: player.x + player.w/2 - BULLET_W/2, y: player.y - 8, w: BULLET_W, h: BULLET_H, vx: 0, vy: -bulletSpeed, img:null, tint:'cyan', damage:1 });
+    sfxShoot();
+  } else if(player.bulletLevel === 1){ // Gold: 3-way spread
+    const centerDx = tilt.dir === -1 ? -120 : tilt.dir === 1 ? 120 : 0;
+    const upMod = tilt.up ? -100 : 0;
+    game.bullets.push({x: player.x + player.w/2 - BULLET_W/2, y: player.y - 8, w:BULLET_W,h:BULLET_H, vx: centerDx, vy:-bulletSpeed+upMod, img:'bullet_gold', damage:2});
+    game.bullets.push({x: player.x + 8, y: player.y - 8, w:BULLET_W,h:BULLET_H, vx:(centerDx-150), vy:-bulletSpeed+upMod, img:'bullet_gold', damage:2});
+    game.bullets.push({x: player.x + player.w-8-BULLET_W, y: player.y - 8, w:BULLET_W,h:BULLET_H, vx:(centerDx+150), vy:-bulletSpeed+upMod, img:'bullet_gold', damage:2});
+    sfxShoot();
+  } else if(player.bulletLevel === 2){ // Silver: 2-way
+    const leftDx = tilt.dir === -1 ? -180 : -60;
+    const rightDx = tilt.dir === 1 ? 180 : 60;
+    const upMod = tilt.up ? -80 : 0;
+    game.bullets.push({x:player.x+8,y:player.y-8,w:BULLET_W,h:BULLET_H,vx:leftDx,vy:-bulletSpeed+upMod,img:'bullet_silver', damage:3});
+    game.bullets.push({x:player.x+player.w-8-BULLET_W,y:player.y-8,w:BULLET_W,h:BULLET_H,vx:rightDx,vy:-bulletSpeed+upMod,img:'bullet_silver', damage:3});
+    sfxShoot();
+  } else if(player.bulletLevel === 3){ // Thunder grants lightning (inventory R)
+    game.bullets.push({x:player.x + player.w/2 - BULLET_W/2, y:player.y - 8, w:BULLET_W, h:BULLET_H, vx:0, vy:-bulletSpeed, img:'bullet_thunder', damage:1, type:'thunder'});
+    sfxShoot();
+  }
+}
+
+/* ---------- lightning strike skill (R) --------- */
+function lightningStrike(){
+  if(player.inventory.lag > 0){
+    player.inventory.lag--;
+    const bandX = player.x + player.w/2;
+    const bandHalf = 80;
+    let hitCount = 0;
+    for(let i = game.enemies.length - 1; i >= 0; i--){
+      const e = game.enemies[i];
+      if(e.x + e.w/2 > bandX - bandHalf && e.x + e.w/2 < bandX + bandHalf){
+        if(e.type === 'motherboard'){
+          e.hp -= 10;
+          if(e.hp <= 0){
+            game.enemies.splice(i,1);
+            game.score += e.score || 150;
+            spawnParticles(e.x+e.w/2,e.y+e.h/2,'#ffcc66',20);
+            tryDropPickup(e.x + e.w/2, e.y + e.h/2);
+          }
+          spawnParticles(e.x+e.w/2,e.y+e.h/2,'#aaf',8);
+        } else {
+          game.enemies.splice(i,1);
+          game.score += e.score || 150;
+          spawnParticles(e.x+e.w/2,e.y+e.h/2,'#aaf',18);
+          tryDropPickup(e.x + e.w/2, e.y + e.h/2);
+        }
+        sfxEnemyDie();
+        hitCount++;
+      }
+    }
+    sfxPickup();
+    return hitCount;
+  }
+  return 0;
+}
+
+/* ---------- update loop ---------- */
+let last = performance.now();
+let bossTeleportTimer = 0;
+let bossTeleportDelay = 5; // seconds
+
+function update(){
+  const now = performance.now();
+  const dt = Math.min((now - last) / 1000, 0.05);
+  last = now;
+
+  // Wait for assets to load or if game is not running (e.g., during intro/outro)
+  if(loaded < toLoad || !game.running){
+    return;
+  }
+
+  // Input: movement
+  let mx = 0, my = 0;
+  if(keys['KeyA'] || keys['ArrowLeft']) mx = -1;
+  if(keys['KeyD'] || keys['ArrowRight']) mx = 1;
+  if(keys['KeyW'] || keys['ArrowUp']) my = -1;
+  if(keys['KeyS'] || keys['ArrowDown']) my = 1;
+  const spd = 260 * (player.active.lag ? 0.6 : 1);
+  player.x += mx * spd * dt;
+  player.y += my * spd * dt;
+  player.x = clamp(player.x, 8, canvas.width - player.w - 8);
+  player.y = clamp(player.y, canvas.height/2 - 30, canvas.height - player.h - 8);
+
+  player.fireTimer = Math.max(0, player.fireTimer - dt);
+  if(keys['Space'] && player.fireTimer <= 0){
+    fireBullet();
+  }
+
+  // timers for active skills
+  ['overclock','shield','lag'].forEach(s=>{
+    if(player.active[s]){ player.timers[s] -= dt; if(player.timers[s] <= 0){ player.active[s] = false; player.timers[s] = 0; if(s==='overclock') player.fireDelay=0.16; } }
+  });
+
+  // bullets update
+  for(let i = game.bullets.length-1; i >= 0; i--){
+    const b = game.bullets[i];
+    b.x += (b.vx || 0) * dt;
+    b.y += (b.vy || -480) * dt;
+    if(b.y + b.h < -80 || b.x < -200 || b.x > canvas.width + 200) game.bullets.splice(i,1);
+  }
+
+  // enemies per-row drift
+  for(let r=0;r<game.formation.drift.length;r++){
+    const drift = game.formation.drift[r];
+    drift.shift += drift.dir * drift.speed;
+    if(Math.abs(drift.shift) > 40) drift.dir *= -1;
+  }
+  
+  for(const e of game.enemies){
+    const drift = game.formation.drift[e.row] || {shift:0};
+    e.x += drift.dir * drift.speed * dt * 30;
+    e.y += Math.sin((performance.now()/1000 + e.row * 0.6) * 0.6) * 0.1;
+    const baseRate = game.level === 1 ? 0.0005 : game.level === 2 ? 0.0012*1.1 : 0.02; // Boss drop rate
+    if(Math.random() < baseRate * (60*dt)){
+      const burstChance = 0.1; // 10% chance for a burst
+      if(game.level === 3 && Math.random() < burstChance){
+        const numEggs = 3 + Math.floor(Math.random()*4); // Burst of 3-6 eggs
+        for(let i=0; i<numEggs; i++){
+          spawnEgg(e);
+        }
+      } else {
+        spawnEgg(e);
+      }
+    }
+  }
+
+  // eggs update
+  for(let i = game.eggs.length - 1; i >= 0; i--){
+    const eg = game.eggs[i];
+    eg.x += eg.vx * dt;
+    eg.y += eg.vy * dt * (player.active.lag ? 0.28 : 1);
+    if(eg.y > canvas.height + 80 || eg.x < -200 || eg.x > canvas.width + 200) game.eggs.splice(i,1);
+  }
+
+  // pickups update (float down)
+  for(let i = game.pickups.length-1; i>=0; i--){
+    const p = game.pickups[i];
+    p.y += (p.dy || 70) * dt;
+    if(p.y > canvas.height + 50) game.pickups.splice(i,1);
+  }
+
+  // bullets vs enemies collisions
+  for(let ei = game.enemies.length-1; ei>=0; ei--){
+    const e = game.enemies[ei];
+    for(let bi = game.bullets.length-1; bi>=0; bi--){
+      const b = game.bullets[bi];
+      if(aabb({x:b.x,y:b.y,w:b.w,h:b.h},{x:e.x,y:e.y,w:e.w,h:e.h})){
+        e.hp -= (b.damage || 1);
+        game.bullets.splice(bi,1);
+        spawnParticles(e.x+e.w/2,e.y+e.h/2,'#ffd86b',10);
+        sfxEnemyDie();
+        if(e.hp <= 0){
+          game.score += e.score || 150;
+          spawnParticles(e.x+e.w/2,e.y+e.h/2,'#ffcc66',20);
+          tryDropPickup(e.x + e.w/2, e.y + e.h/2);
+          game.enemies.splice(ei,1);
+        }
+        break;
+      }
+    }
+  }
+
+  // eggs vs player
+  for(let i = game.eggs.length-1; i>=0; i--){
+    const egg = game.eggs[i];
+    if(aabb({x:egg.x,y:egg.y,w:egg.w,h:egg.h},{x:player.x,y:player.y,w:player.w,h:player.h})){
+      game.eggs.splice(i,1);
+      if(player.active.shield){
+        if(egg.src === 'firewallorb'){ player.active.shield = false; player.timers.shield = 0; }
+        sfxPickup();
+      } else {
+        player.hp -= egg.damage || 1;
+        sfxPickup();
+        spawnParticles(player.x+player.w/2, player.y+player.h/2, '#ff6666', 18);
+        if(player.hp <= 0){
+          player.hp = 0;
+          game.running = false;
+          showGameOver();
+        }
+      }
+    }
+  }
+
+  // pickups vs player
+  for(let i = game.pickups.length-1; i>=0; i--){
+    const p = game.pickups[i];
+    if(aabb({x:p.x,y:p.y,w:p.w,h:p.h},{x:player.x,y:player.y,w:player.w,h:player.h})){
+      if(p.type === 'heart'){ player.hp = Math.min(3, player.hp + 1); sfxPickup(); }
+      else if(p.type === 'bullet_gold'){ player.bulletLevel = 1; sfxPickup(); }
+      else if(p.type === 'bullet_silver'){ player.bulletLevel = 2; sfxPickup(); }
+      else if(p.type === 'bullet_thunder'){ player.bulletLevel = 3; player.inventory.lag++; sfxPickup(); }
+      else if(p.type === 'overclock'){ player.inventory.overclock++; sfxPickup(); }
+      else if(p.type === 'shield'){ player.inventory.shield++; sfxPickup(); }
+      else if(p.type === 'lag'){ player.inventory.lag++; sfxPickup(); }
+      game.pickups.splice(i,1);
+    }
+  }
+
+  // particles lifetime
+  for(let i = game.particles.length-1; i>=0; i--){
+    game.particles[i].life -= dt;
+    game.particles[i].x += game.particles[i].vx;
+    game.particles[i].y += game.particles[i].vy;
+    if(game.particles[i].life <= 0) game.particles.splice(i,1);
+  }
+
+  // check for level progression
+  if(game.enemies.length === 0){
+    if(game.level < 3){
+      game.level++;
+      spawnEnemiesForLevel(game.level); // Spawn enemies for the next level
+      showLevelIntro(game.level);
+    } else {
+      game.running = false;
+      showVictory();
+    }
+  }
+
+  // update HUD and skill inventory display
+  scoreEl.innerText = 'Score: ' + game.score;
+  hpEl.innerText = 'HP: ' + player.hp;
+  
+  const updateSkillDisplay = (skill, count, element) => {
+    element.querySelector('.skill-count').innerText = count;
+    element.style.opacity = count > 0 ? 1 : 0.4;
+  };
+  updateSkillDisplay('overclock', player.inventory.overclock, skillOverclock);
+  updateSkillDisplay('shield', player.inventory.shield, skillShield);
+  updateSkillDisplay('lag', player.inventory.lag, skillLag);
+}
+
+/* ---------- rendering ---------- */
+function drawBulletGlow(x, y, w, h){
+  ctx.save();
+  ctx.shadowBlur = 12;
+  ctx.shadowColor = '#00aaff';
+  ctx.fillStyle = 'rgba(0,170,255,0.4)';
+  ctx.beginPath();
+  ctx.ellipse(x + w/2, y + h/2, w * 0.8, h * 0.8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+function draw(){
+  const bgKey = game.level === 1 ? 'bg1' : game.level === 2 ? 'bg2' : 'bg3';
+  const bgImg = IMGS[bgKey];
+  if(bgImg) ctx.drawImage(bgImg,0,0,canvas.width,canvas.height);
+  else { ctx.fillStyle='#020115'; ctx.fillRect(0,0,canvas.width,canvas.height); }
+
+  for(const e of game.enemies){
+    ctx.globalAlpha = e.alpha !== undefined ? e.alpha : 1;
+    drawSprite(e.type, e.x, e.y, e.w, e.h);
+    if(e.type === 'motherboard'){
+      ctx.globalAlpha = 1;
+      ctx.fillStyle='rgba(0,0,0,0.6)'; ctx.fillRect(e.x, e.y-12, e.w, 8);
+      ctx.fillStyle='#ff5a7a'; ctx.fillRect(e.x, e.y-12, e.w * clamp(e.hp/100,0,1), 8);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  for(const eg of game.eggs){ drawSprite(eg.src, eg.x, eg.y, eg.w, eg.h); }
+  for(const p of game.pickups){ drawSprite(p.imgKey || p.type, p.x, p.y, p.w, p.h); }
+
+  for(const b of game.bullets){
+    drawBulletGlow(b.x, b.y, b.w, b.h);
+    if(b.img && IMGS[b.img]){
+      ctx.drawImage(IMGS[b.img], b.x, b.y, b.w, b.h);
+    } else {
+      ctx.save();
+      ctx.globalAlpha = 0.85;
+      ctx.fillStyle = b.tint === 'cyan' ? 'rgba(100,255,255,0.9)' : '#a8ffff';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.restore();
+    }
+  }
+
+  for(const p of game.particles){
+    ctx.fillStyle = p.color || '#ffcc66';
+    ctx.globalAlpha = clamp(p.life,0,1);
+    ctx.fillRect(p.x, p.y, 3, 3);
+    ctx.globalAlpha = 1;
+  }
+
+  let shipKey = 'ship_front';
+  if(keys['KeyA'] || keys['ArrowLeft']) shipKey = 'ship_left';
+  if(keys['KeyD'] || keys['ArrowRight']) shipKey = 'ship_right';
+  
+  drawSprite(shipKey, player.x, player.y, player.w, player.h);
+
+  if(player.active.shield){
+    ctx.strokeStyle = 'rgba(120,220,255,0.7)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(player.x + player.w/2, player.y + player.h/2, player.w*1.1, player.h*1.2, 0, 0, Math.PI*2); ctx.stroke();
+  }
+  ctx.fillStyle = '#bfe6ff'; ctx.font = '14px system-ui';
+  ctx.fillText(`Level: ${game.level}`, 16, canvas.height - 16);
+}
+
+function drawSprite(key,x,y,w,h){
+  const img = IMGS[key];
+  if(img && img.complete && img.naturalWidth){
+    ctx.drawImage(img, x, y, w, h);
+  } else {
+    ctx.fillStyle = '#666';
+    ctx.fillRect(x, y, w, h);
+  }
+}
+
+/* ---------- UI/flow: level intro, victory, gameover, menu ---------- */
+function showMenu(){
+  menuEl.style.display = 'flex';
+  menuEl.style.backgroundImage = `url(${ASSETS.bg_menu})`;
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('skill-inventory').style.display = 'none';
+  gameOverEl.style.display = 'none';
+  victoryEl.style.display = 'none';
+  game.running = false;
+}
+
+function showLevelIntro(level){
+  overlayTitle.innerText = `Level ${level} — ${level===1?'Neon District':level===2?'Core Cluster':'Motherboard Nexus'}`;
+  overlaySprite.src = IMGS[ENEMY_MAP[level].key] ? IMGS[ENEMY_MAP[level].key].src : '';
+  overlayMsg.innerText = level===3? 'Boss incoming — brace yourself!' : 'Eliminate the malware flock';
+  overlay.style.display = 'block';
+  sfxFanfare();
+  game.running = false;
+  setTimeout(()=>{ 
+    overlay.style.display = 'none'; 
+    game.running = true; 
+    last = performance.now(); 
+    requestAnimationFrame(frame);
+  }, 2800);
+}
+
+function showGameOver(){
+  gameOverEl.style.display = 'flex';
+  gameOverEl.style.backgroundImage = `url(${ASSETS.bg_gameover})`;
+  finalScore.innerText = 'Final score: ' + game.score;
+}
+
+function showVictory(){
+  sfxVictory();
+  victoryEl.style.display = 'block';
+  victoryShip.src = IMGS['ship_front'] ? IMGS['ship_front'].src : '';
+  defCards.innerHTML = '';
+  ['chrome','codepecker','motherboard'].forEach(k=>{
+    const card = document.createElement('div'); card.className = 'defCard';
+    const img = document.createElement('img'); img.src = IMGS[k] ? IMGS[k].src : ''; img.style.width='100%';
+    const star = document.createElement('div'); star.className='star'; star.innerText='★';
+    card.appendChild(img); card.appendChild(star);
+    defCards.appendChild(card);
+  });
+}
+
+// Event listeners for UI buttons
+btnStart.addEventListener('click', ()=>{
+  menuEl.style.display = 'none';
+  document.getElementById('hud').style.display = 'flex';
+  document.getElementById('skill-inventory').style.display = 'flex';
+  startLevel(1);
+});
+btnRestart.addEventListener('click', () => { showMenu(); });
+btnRestartVictory.addEventListener('click', () => { showMenu(); });
+
+
+/* ---------- init and main frame ---------- */
+function startLevel(lvl){
+  game.level = lvl;
+  game.enemies = []; // Clear enemies from previous level/reset
+  spawnEnemiesForLevel(lvl);
+  for(let r=0;r<game.formation.drift.length;r++){
+    game.formation.drift[r] = {dir: Math.random()<0.5?1:-1, speed: 0.4 + r*0.12, shift:0};
+  }
+  showLevelIntro(lvl);
+  player.hp = 3;
+  player.bulletLevel = 0;
+  player.inventory = {overclock:0, shield:0, lag:0};
+  game.score = 0;
+  // player.x and y are set at init and updated by movement, no reset here
+  // game.running will be set to true by showLevelIntro after its timeout
+}
+
+let lastFrameTime = 0;
+function frame(timestamp){
+  if(timestamp - lastFrameTime < frameDuration){
+    requestAnimationFrame(frame);
+    return;
+  }
+  lastFrameTime = timestamp;
+
+  update();
+  draw();
+  if(game.running){
+    requestAnimationFrame(frame);
+  }
+}
+
+// Initial game start
+function initGame(){
+  if(loaded >= toLoad){
+    showMenu();
+    requestAnimationFrame(frame); // Start the main game loop
+  } else {
+    requestAnimationFrame(initGame); // Keep checking until all assets are loaded
+  }
+}
+initGame();
+</script>
+</body>
+</html>
